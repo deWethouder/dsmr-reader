@@ -87,6 +87,10 @@ def recalculate_statistics_from_meter_positions(dry_run: bool = False, batch_siz
                     output_lines.append("   [!] No prices found for {}, using zero fallback".format(current_record.day))
                 prices = dsmr_consumption.services.get_fallback_prices()
 
+            if prices.dynamic:
+                output_lines.append(f"Skipping {current_record.day}: dynamic prices require interval readings")
+                skipped += 1
+                continue
             fixed_cost = dsmr_consumption.services.round_decimal(prices.fixed_daily_cost)
             electricity1_cost = dsmr_consumption.services.round_decimal(
                 (new_e1 * prices.electricity_delivered_1_price) - (new_e1_ret * prices.electricity_returned_1_price)
@@ -478,23 +482,16 @@ def recalculate_prices(batch_size: int = 365) -> None:
             output_lines.append("   [!] No prices found for this day, using zero fallback")
             prices = dsmr_consumption.services.get_fallback_prices()
 
-        current_day.fixed_cost = prices.fixed_daily_cost
-        current_day.electricity1_cost = dsmr_consumption.services.round_decimal(
-            (current_day.electricity1 * prices.electricity_delivered_1_price)
-            - (current_day.electricity1_returned * prices.electricity_returned_1_price)
-        )
-        current_day.electricity2_cost = dsmr_consumption.services.round_decimal(
-            (current_day.electricity2 * prices.electricity_delivered_2_price)
-            - (current_day.electricity2_returned * prices.electricity_returned_2_price)
-        )
-
-        total_cost = current_day.electricity1_cost + current_day.electricity2_cost + current_day.fixed_cost
-
-        if current_day.gas is not None:
-            current_day.gas_cost = dsmr_consumption.services.round_decimal(current_day.gas * prices.gas_price)
-            total_cost += current_day.gas_cost
-
-        current_day.total_cost = dsmr_consumption.services.round_decimal(total_cost)
+        if prices.dynamic:
+            try:
+                totals = dsmr_consumption.services.day_consumption(current_day.day)
+            except LookupError as exc:
+                output_lines.append(f"Skipped {current_day.day}: {exc}")
+                continue
+            for field in ("electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost"):
+                setattr(current_day, field, totals.get(field, 0))
+        else:
+            _apply_fixed_contract(current_day, prices)
         to_save.append(current_day)
         processed += 1
         _print_progress(processed, total)
@@ -614,3 +611,23 @@ def _analyze_hour_vs_day() -> None:
                 print("    {:24s}  hour_sum={} day_stat={} diff={:.6f}".format(name + ":", s, d, diff))
 
     print("Result: {} mismatches in {} days with hour data.\n".format(mismatches, total))
+
+
+def _apply_fixed_contract(current_day: DayStatistics, prices: EnergySupplierPrice) -> None:
+    current_day.fixed_cost = prices.fixed_daily_cost
+    current_day.electricity1_cost = dsmr_consumption.services.round_decimal(
+        (current_day.electricity1 * prices.electricity_delivered_1_price)
+        - (current_day.electricity1_returned * prices.electricity_returned_1_price)
+    )
+    current_day.electricity2_cost = dsmr_consumption.services.round_decimal(
+        (current_day.electricity2 * prices.electricity_delivered_2_price)
+        - (current_day.electricity2_returned * prices.electricity_returned_2_price)
+    )
+
+    total_cost = current_day.electricity1_cost + current_day.electricity2_cost + current_day.fixed_cost
+
+    if current_day.gas is not None:
+        current_day.gas_cost = dsmr_consumption.services.round_decimal(current_day.gas * prices.gas_price)
+        total_cost += current_day.gas_cost
+
+    current_day.total_cost = dsmr_consumption.services.round_decimal(total_cost)

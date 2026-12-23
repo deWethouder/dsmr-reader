@@ -140,7 +140,14 @@ def run(scheduled_process: ScheduledProcess) -> None:
 
         logger.debug("Stats: No gas data in telegrams since %s, continuing without waiting for gas", next_day)
 
-    create_statistics(target_day=target_day)
+    from dsmr_consumption.dynamic import IncompleteDay
+
+    try:
+        create_statistics(target_day=target_day)
+    except IncompleteDay as exc:
+        logger.warning("Statistics waiting for dynamic data: %s", exc)
+        scheduled_process.delay(minutes=15)
+        return
 
     # We keep trying until we've caught on to the current day (which will then delay it for a day above).
     scheduled_process.delay(seconds=1)

@@ -76,6 +76,19 @@ class EnergySupplierPrice(ModelUpdateMixin, models.Model):
         ),
     )
 
+    supplier = models.CharField("Leverancier", max_length=120, blank=True)
+    dynamic = models.BooleanField("Dynamisch stroomcontract", default=False)
+    source = models.CharField("Prijsbron", max_length=24, choices=[("energyzero", "EnergyZero")], default="energyzero")
+    interval = models.PositiveSmallIntegerField("Prijsinterval", choices=[(60, "Uur"), (15, "Kwartier")], default=60)
+    dynamic_gas = models.BooleanField("Dynamisch gas (gasdag vanaf 06.00)", default=False)
+    purchase_fee = models.DecimalField("Inkoopopslag €/kWh", max_digits=10, decimal_places=6, default=0)
+    return_fee = models.DecimalField("Inhouding teruglevering €/kWh", max_digits=10, decimal_places=6, default=0)
+    energy_tax = models.DecimalField("Stroombelasting €/kWh", max_digits=10, decimal_places=6, default=0)
+    gas_fee = models.DecimalField("Gasopslag €/m³", max_digits=10, decimal_places=6, default=0)
+    gas_tax = models.DecimalField("Gasbelasting €/m³", max_digits=10, decimal_places=6, default=0)
+    vat = models.DecimalField("Btw afname (%)", max_digits=10, decimal_places=6, default=21)
+    return_vat = models.DecimalField("Btw teruglevering (%)", max_digits=10, decimal_places=6, default=0)
+
     def __str__(self):
         return self.description or gettext("Energy supplier price contract")
 
@@ -83,3 +96,14 @@ class EnergySupplierPrice(ModelUpdateMixin, models.Model):
         default_permissions: ClassVar[tuple[str, ...]] = tuple()
         verbose_name = _("Energy supplier (price) contract")
         verbose_name_plural = _("Energy supplier (price) contracts")
+
+
+class MarketDay(models.Model):
+    source = models.CharField(max_length=24)
+    day = models.DateField()
+    interval = models.PositiveSmallIntegerField()
+    prices = models.JSONField()
+    fetched = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = (("source", "day", "interval"),)

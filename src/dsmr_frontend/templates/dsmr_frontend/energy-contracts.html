@@ -27,6 +27,9 @@
                         <div class="panel period-lg">
                             <h2 class="panel-heading">
                                 <strong>{{ current.description }}</strong> <span class="unit">{{ current.summary.number_of_days }} {% blocktranslate count counter=current.summary.number_of_days %}day{% plural %}days{% endblocktranslate %} {% translate "stored" %}</span>
+                                {% if current.dynamic %}
+                                    <small>{{ current.supplier }} · {{ current.source }} · {{ current.interval }} min{% if current.dynamic_gas %} · dynamisch gas{% endif %}</small>
+                                {% endif %}
                             </h2>
                             <div class="panel-body">
                                 <table class="table table-hover">
@@ -36,14 +39,14 @@
                                             <span class="unit">{{ current.start }} ←→ {{ current.end|default:'-' }}</span>
                                         </th>
                                         <th class="col-sm-2">
-                                            {% if current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price or current.prices.gas_price %}
+                                            {% if current.dynamic or current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price or current.prices.gas_price %}
                                                 {% if capabilities.electricity or capabilities.gas %}
                                                     {% translate "Consumed" %}
                                                 {% endif %}
                                             {% endif %}
                                         </th>
                                         <th class="col-sm-2">
-                                            {% if current.prices.electricity_returned_1_price or current.prices.electricity_returned_2_price %}
+                                            {% if current.dynamic or current.prices.electricity_returned_1_price or current.prices.electricity_returned_2_price %}
                                                 {% if capabilities.electricity_returned %}
                                                     {% translate "Returned" %}
                                                 {% endif %}
@@ -54,7 +57,7 @@
                                         </th>
                                     </tr>
 
-                                    {% if current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price %}
+                                    {% if current.dynamic or current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price %}
                                         {% if not frontend_settings.merge_electricity_tariffs %}
                                             {# Tariff 1 #}
                                             <tr>
@@ -65,12 +68,12 @@
                                                 </td>
                                                 <td>
                                                     <span class="badge bg-red">
-                                                        {% if current.prices.electricity_delivered_1_price %}
+                                                        {% if current.dynamic or current.prices.electricity_delivered_1_price %}
                                                             {{ current.summary.electricity1|default:'-'|decimal_html }} </span>
                                                         {% endif %}
                                                     </td>
                                                     <td>
-                                                        {% if current.prices.electricity_returned_1_price %}
+                                                        {% if current.dynamic or current.prices.electricity_returned_1_price %}
                                                             <span class="badge bg-green badge-type-electricity">{{ current.summary.electricity1_returned|default:'-' }}</span>
                                                         {% endif %}
                                                     </td>
@@ -91,13 +94,13 @@
                                                     </td>
                                                     <td>
                                                         <span class="badge bg-red">
-                                                            {% if current.prices.electricity_delivered_2_price %}
+                                                            {% if current.dynamic or current.prices.electricity_delivered_2_price %}
                                                                 {{ current.summary.electricity2|default:'-'|decimal_html }}
                                                             {% endif %}
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        {% if current.prices.electricity_returned_2_price %}
+                                                        {% if current.dynamic or current.prices.electricity_returned_2_price %}
                                                             <span class="badge bg-green badge-type-electricity">{{ current.summary.electricity2_returned|default:'-' }}</span>
                                                         {% endif %}
                                                     </td>
@@ -117,7 +120,7 @@
                                                 {% translate "Electricity (total)" %} <span class="unit">{% translate "kWh" %}</span>
                                             </td>
                                             <td>
-                                                {% if current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price %}
+                                                {% if current.dynamic or current.prices.electricity_delivered_1_price or current.prices.electricity_delivered_2_price %}
                                                     <span class="badge bg-red">
                                                         {% if capabilities.electricity %}
                                                             {{ current.summary.electricity_merged|default:'-'|decimal_html }}  </span>
@@ -126,7 +129,7 @@
                                             </td>
                                             <td>
                                                 {% if capabilities.electricity_returned %}
-                                                    {% if current.prices.electricity_returned_1_price or current.prices.electricity_returned_2_price %}
+                                                    {% if current.dynamic or current.prices.electricity_returned_1_price or current.prices.electricity_returned_2_price %}
                                                         <span class="badge bg-green badge-type-electricity">{{ current.summary.electricity_returned_merged|default:'-' }}</span>
                                                     {% endif %}
                                                 {% endif %}
@@ -137,7 +140,7 @@
                                         </tr>
                                     {% endif %}
                                     {# Gas #}
-                                    {% if capabilities.gas and current.prices.gas_price %}
+                                    {% if capabilities.gas and current.prices.gas_price or capabilities.gas and current.dynamic_gas %}
                                         <tr>
                                             <td>
                                                 {% translate "Gas" %} <span class="unit">{% translate "m³" %}</span>

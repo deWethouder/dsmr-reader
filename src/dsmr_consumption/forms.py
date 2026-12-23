@@ -67,3 +67,47 @@ class EnergySupplierPriceForm(forms.ModelForm):
                     )
                 )
             )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound and not self.data.get(self.add_prefix("dynamic")):
+            self.data = self.data.copy()
+            for field in (
+                "source",
+                "interval",
+                "purchase_fee",
+                "return_fee",
+                "energy_tax",
+                "gas_tax",
+                "gas_fee",
+                "vat",
+                "return_vat",
+            ):
+                self.data.setdefault(self.add_prefix(field), self._meta.model._meta.get_field(field).get_default())
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start"), data.get("end")
+        if not start or not end:
+            return data
+        if start > end:
+            raise forms.ValidationError("De einddatum ligt voor de begindatum.")
+        others = EnergySupplierPrice.objects.exclude(pk=self.instance.pk).filter(start__lte=end, end__gte=start)
+        if data.get("dynamic"):
+            self.validate_dynamic(data, others)
+        elif data.get("dynamic_gas") or others.filter(dynamic=True).exists():
+            raise forms.ValidationError("Dynamisch gas vereist een dynamisch stroomcontract zonder overlap.")
+        return data
+
+    def validate_dynamic(self, data, others):
+        if not data.get("supplier"):
+            self.add_error("supplier", "Vul de energieleverancier in.")
+        if any(value for key, value in data.items() if key.startswith("electricity_")):
+            raise forms.ValidationError("Zet de vier vaste stroomprijzen op nul.")
+        if data.get("dynamic_gas") and data.get("gas_price"):
+            self.add_error("gas_price", "Zet de vaste gasprijs op nul.")
+        for key in ("vat", "return_vat"):
+            if not 0 <= (data.get(key) or 0) <= 100:
+                self.add_error(key, "Vul een percentage van 0 tot 100 in.")
+        if others.exists():
+            raise forms.ValidationError("Combineer stroom, gas en vaste kosten in één dynamisch contract per periode.")

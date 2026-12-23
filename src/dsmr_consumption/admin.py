@@ -24,14 +24,44 @@ class ConsumptionSettingsAdmin(SingletonModelAdmin):
 class EnergySupplierPriceAdmin(admin.ModelAdmin):
     save_on_top = True
     save_as = True
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.dynamic:
+            from dsmr_backend.models.schedule import ScheduledProcess
+
+            ScheduledProcess.objects.filter(module="dsmr_consumption.dynamic.run").update(planned=timezone.now())
+
     change_form_template = "dsmr_consumption/energy_supplier_prices/change_form.html"
-    list_display = ("description", "start", "end")
+    list_display = ("description", "supplier", "dynamic", "start", "end")
     form = EnergySupplierPriceForm
     fieldsets = (
         (
             None,
             {
-                "fields": ["start", "end", "description"],
+                "fields": ["start", "end", "description", "supplier"],
+            },
+        ),
+        (
+            "Dynamisch contract",
+            {
+                "description": "Vul bedragen exclusief btw in. Laat vaste stroomtarieven op nul. "
+                "Afname = markt + inkoopopslag + belasting. Teruglevering = markt − inhouding. "
+                "Btw wordt daarna toegepast. Vul voor dynamisch gas geen vaste gasprijs in. "
+                "Gebruik een aparte periode bij tariefwijzigingen.",
+                "fields": [
+                    "dynamic",
+                    "source",
+                    "interval",
+                    "purchase_fee",
+                    "return_fee",
+                    "energy_tax",
+                    "vat",
+                    "return_vat",
+                    "dynamic_gas",
+                    "gas_fee",
+                    "gas_tax",
+                ],
             },
         ),
         (
