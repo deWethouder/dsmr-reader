@@ -70,6 +70,11 @@ class EnergySupplierPriceForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["fixed_daily_cost"].label = "Vastrecht leverancier (€/dag)"
+        if self.is_bound:
+            self.data = self.data.copy()
+            for field in ("grid_electricity_annual", "grid_gas_annual", "tax_reduction_annual"):
+                self.data.setdefault(self.add_prefix(field), getattr(self.instance, field))
         if self.is_bound and not self.data.get(self.add_prefix("dynamic")):
             self.data = self.data.copy()
             for field in (
@@ -93,6 +98,9 @@ class EnergySupplierPriceForm(forms.ModelForm):
         if start > end:
             raise forms.ValidationError("De einddatum ligt voor de begindatum.")
         others = EnergySupplierPrice.objects.exclude(pk=self.instance.pk).filter(start__lte=end, end__gte=start)
+        for name in ("grid_electricity_annual", "grid_gas_annual", "tax_reduction_annual"):
+            if data.get(name) and others.filter(**{name + "__gt": 0}).exists():
+                self.add_error(name, "Dit jaarbedrag is al opgenomen in een overlappend contract.")
         if data.get("dynamic"):
             self.validate_dynamic(data, others)
         elif data.get("dynamic_gas") or others.filter(dynamic=True).exists():

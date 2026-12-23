@@ -76,6 +76,20 @@ class EnergySupplierPrice(ModelUpdateMixin, models.Model):
         ),
     )
 
+    grid_electricity_annual = models.DecimalField(
+        "Netbeheer stroom (€/jaar)", max_digits=12, decimal_places=4, default=0, validators=[MinValueValidator(0)]
+    )
+    grid_gas_annual = models.DecimalField(
+        "Netbeheer gas (€/jaar)", max_digits=12, decimal_places=4, default=0, validators=[MinValueValidator(0)]
+    )
+    tax_reduction_annual = models.DecimalField(
+        "Vermindering energiebelasting (€/jaar)",
+        max_digits=12,
+        decimal_places=4,
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+
     supplier = models.CharField("Leverancier", max_length=120, blank=True)
     dynamic = models.BooleanField("Dynamisch stroomcontract", default=False)
     source = models.CharField("Prijsbron", max_length=24, choices=[("energyzero", "EnergyZero")], default="energyzero")

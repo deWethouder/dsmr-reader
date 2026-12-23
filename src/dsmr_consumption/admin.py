@@ -27,6 +27,9 @@ class EnergySupplierPriceAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
+        from dsmr_consumption.grid import update_archive
+
+        update_archive(obj, form.changed_data)
         if obj.dynamic:
             from dsmr_backend.models.schedule import ScheduledProcess
 
@@ -88,7 +91,11 @@ class EnergySupplierPriceAdmin(admin.ModelAdmin):
         (
             _("Fixed costs"),
             {
-                "fields": ["fixed_daily_cost"],
+                "description": "Vul de jaarbedragen inclusief btw in, ook voor een deel van het jaar. "
+                "De vermindering is een positief bedrag en wordt automatisch afgetrokken. "
+                "Wijzigingen van deze drie bedragen werken door in bestaande dagtotalen binnen deze periode. "
+                "Vul bij de leverancier alleen het eigen vastrecht per dag in.",
+                "fields": ["fixed_daily_cost", "grid_electricity_annual", "grid_gas_annual", "tax_reduction_annual"],
             },
         ),
     )

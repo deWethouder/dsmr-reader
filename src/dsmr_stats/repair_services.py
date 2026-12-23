@@ -1,5 +1,6 @@
 import bisect
 import datetime
+from dsmr_consumption import grid
 import sys
 from decimal import Decimal
 from typing import Dict, List, Optional, cast
@@ -91,7 +92,7 @@ def recalculate_statistics_from_meter_positions(dry_run: bool = False, batch_siz
                 output_lines.append(f"Skipping {current_record.day}: dynamic prices require interval readings")
                 skipped += 1
                 continue
-            fixed_cost = dsmr_consumption.services.round_decimal(prices.fixed_daily_cost)
+            fixed_cost = grid.fixed(prices, current_record.day)
             electricity1_cost = dsmr_consumption.services.round_decimal(
                 (new_e1 * prices.electricity_delivered_1_price) - (new_e1_ret * prices.electricity_returned_1_price)
             )
@@ -157,6 +158,8 @@ def recalculate_statistics_from_meter_positions(dry_run: bool = False, batch_siz
                 output_lines.append("   total_cost:            {} -> {}".format(current_record.total_cost, total_cost))
 
             if not dry_run:
+                for key, value in grid.daily(prices, current_record.day).items():
+                    setattr(current_record, key, value)
                 _apply_recalculated_day(
                     current_record,
                     new_e1,
@@ -362,6 +365,7 @@ def _resolve_prices(day: datetime.date, all_prices: List[EnergySupplierPrice]) -
         "electricity_returned_1_price",
         "electricity_returned_2_price",
         "fixed_daily_cost",
+        *grid.ANNUAL,
     ):
         values = [getattr(c, field) for c in contracts if getattr(c, field) > 0]
         if len(values) == 1:
@@ -456,6 +460,7 @@ def _bulk_update_day_statistics(records: List[DayStatistics]) -> None:
         "electricity1_cost",
         "electricity2_cost",
         "fixed_cost",
+        *grid.FIELDS,
         "total_cost",
         "gas",
         "gas_cost",
@@ -488,7 +493,14 @@ def recalculate_prices(batch_size: int = 365) -> None:
             except LookupError as exc:
                 output_lines.append(f"Skipped {current_day.day}: {exc}")
                 continue
-            for field in ("electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost"):
+            for field in (
+                "electricity1_cost",
+                "electricity2_cost",
+                "fixed_cost",
+                "gas_cost",
+                "total_cost",
+                *grid.FIELDS,
+            ):
                 setattr(current_day, field, totals.get(field, 0))
         else:
             _apply_fixed_contract(current_day, prices)
@@ -510,7 +522,7 @@ def recalculate_prices(batch_size: int = 365) -> None:
 def _bulk_update_day_price_fields(records: List[DayStatistics]) -> None:
     DayStatistics.objects.bulk_update(
         records,
-        ["electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost"],
+        ["electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost", *grid.FIELDS],
     )
 
 
@@ -614,7 +626,9 @@ def _analyze_hour_vs_day() -> None:
 
 
 def _apply_fixed_contract(current_day: DayStatistics, prices: EnergySupplierPrice) -> None:
-    current_day.fixed_cost = prices.fixed_daily_cost
+    for key, value in grid.daily(prices, current_day.day).items():
+        setattr(current_day, key, value)
+    current_day.fixed_cost = grid.fixed(prices, current_day.day)
     current_day.electricity1_cost = dsmr_consumption.services.round_decimal(
         (current_day.electricity1 * prices.electricity_delivered_1_price)
         - (current_day.electricity1_returned * prices.electricity_returned_1_price)
