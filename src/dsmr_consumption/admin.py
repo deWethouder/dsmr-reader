@@ -30,6 +30,10 @@ class EnergySupplierPriceAdmin(admin.ModelAdmin):
         from dsmr_consumption.grid import update_archive
 
         update_archive(obj, form.changed_data)
+        if obj.dynamic and obj.source == "energyzero":
+            from dsmr_backend.models.schedule import ScheduledProcess
+
+            ScheduledProcess.objects.filter(module="dsmr_consumption.energyzero.run").update(planned=timezone.now())
 
     change_form_template = "dsmr_consumption/energy_supplier_prices/change_form.html"
     list_display = ("description", "supplier", "dynamic", "start", "end")

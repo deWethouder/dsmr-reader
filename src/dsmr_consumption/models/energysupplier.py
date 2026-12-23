@@ -97,7 +97,10 @@ class EnergySupplierPrice(ModelUpdateMixin, models.Model):
     supplier = models.CharField(_("Supplier"), max_length=120, blank=True)
     dynamic = models.BooleanField(_("Dynamic electricity contract"), default=False)
     source = models.CharField(
-        _("Price source"), max_length=24, choices=[("manual", _("Manual import"))], default="manual"
+        _("Price source"),
+        max_length=24,
+        choices=[("manual", _("Manual import")), ("energyzero", "EnergyZero")],
+        default="energyzero",
     )
     interval = models.PositiveSmallIntegerField(
         _("Price interval"), choices=[(60, _("Hourly")), (15, _("Quarter-hourly"))], default=60

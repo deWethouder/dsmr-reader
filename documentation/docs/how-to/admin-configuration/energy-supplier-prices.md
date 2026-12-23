@@ -40,3 +40,15 @@ clock changes. Use `--replace` to correct a series and recalculate afterwards.
 
 If prices or interval readings are missing, the dashboard and archive flag
 partial costs. Consumption remains available. Recalculate after filling gaps.
+
+## Automatic EnergyZero prices
+
+EnergyZero is the default source for new dynamic contracts. It uses Dutch
+market days. The backend requests dates, energy types and intervals only.
+No meter readings, fees or supplier names are sent. Fixed contracts and
+manual imports do not trigger price requests.
+
+Every 30 minutes the backend checks yesterday, today and the next day to
+archive. After 13:00 local time it also checks tomorrow's electricity.
+A complete price series is stored once per source, date and interval.
+Missing or malformed responses are retried. See the backend log for errors.
