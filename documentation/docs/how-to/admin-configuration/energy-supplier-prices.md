@@ -52,3 +52,25 @@ Every 30 minutes the backend checks yesterday, today and the next day to
 archive. After 13:00 local time it also checks tomorrow's electricity.
 A complete price series is stored once per source, date and interval.
 Missing or malformed responses are retried. See the backend log for errors.
+
+## Historical market prices
+
+Configure the contract periods first. Preview an inclusive range with
+ISO dates, then repeat without `--dry-run` to persist successful days.
+
+```shell
+python manage.py dsmr_dynamic_prices 2025-01-01 2025-01-31 --recalculate --dry-run
+```
+
+Omit `--recalculate` to populate the price cache only. Use `--offline`
+to use only stored prices. The dry run may contact EnergyZero and rolls
+back all database changes. On a missing hourly or daily series (HTTP 404)
+the command tries EnergyZero's historical GraphQL endpoint. A rate limit
+stops the run. Days with no dynamic contract are ignored.
+
+Each day is committed separately. Incomplete days are reported and skipped,
+with a nonzero exit status. Repeating the command is safe. Only costs and
+the incomplete price flag are updated. When detailed readings are unavailable,
+hourly consumption can be used if every hour is present and all five volume
+totals agree with the archived day. No quarter-hour usage is inferred from
+hourly totals. Missing data can therefore leave some days unpriced.
