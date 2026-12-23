@@ -574,6 +574,16 @@ msgstr ""
 "Het opslaan van de configuratie reset het tijdstip van de volgende back-up "
 "per e-mail."
 
+msgid "Dynamic contract"
+msgstr "Dynamisch contract"
+
+msgid ""
+"Enter fees and taxes before VAT. Set fixed prices for dynamic tariffs to "
+"zero."
+msgstr ""
+"Vul opslagen en belastingen exclusief btw in. Zet vaste prijzen voor "
+"dynamische tarieven op nul."
+
 msgid "Electricity"
 msgstr "Elektriciteit"
 
@@ -631,6 +641,27 @@ msgstr "De einddatum ligt voor de begindatum."
 msgid ""
 "Another contract already covers this annual charge in the selected period."
 msgstr "Dit jaarbedrag is al opgenomen in een overlappend contract."
+
+msgid ""
+"Dynamic gas requires dynamic electricity and contracts must not overlap."
+msgstr "Dynamisch gas vereist een dynamisch stroomcontract zonder overlap."
+
+msgid "Enter the energy supplier."
+msgstr "Vul de energieleverancier in."
+
+msgid "Set all four fixed electricity prices to zero."
+msgstr "Zet de vier vaste stroomprijzen op nul."
+
+msgid "Set the fixed gas price to zero."
+msgstr "Zet de vaste gasprijs op nul."
+
+msgid "Enter a percentage from 0 to 100."
+msgstr "Vul een percentage van 0 tot 100 in."
+
+msgid ""
+"Combine electricity, gas and fixed costs in one dynamic contract per period."
+msgstr ""
+"Combineer stroom, gas en vaste kosten in één dynamisch contract per periode."
 
 msgid ""
 "Meter Reading electricity delivered to client (Dutch users: low tariff) in "
@@ -792,6 +823,51 @@ msgstr "Netbeheer gas (€/jaar)"
 
 msgid "Energy tax reduction (€/year)"
 msgstr "Vermindering energiebelasting (€/jaar)"
+
+msgid "Supplier"
+msgstr "Leverancier"
+
+msgid "Dynamic electricity contract"
+msgstr "Dynamisch stroomcontract"
+
+msgid "Price source"
+msgstr "Prijsbron"
+
+msgid "Manual import"
+msgstr "Handmatige import"
+
+msgid "Price interval"
+msgstr "Prijsinterval"
+
+msgid "Hourly"
+msgstr "Uur"
+
+msgid "Quarter-hourly"
+msgstr "Kwartier"
+
+msgid "Dynamic gas (gas day starts at 06:00)"
+msgstr "Dynamisch gas (gasdag vanaf 06.00)"
+
+msgid "Purchase fee €/kWh"
+msgstr "Inkoopopslag €/kWh"
+
+msgid "Feed-in deduction €/kWh"
+msgstr "Inhouding teruglevering €/kWh"
+
+msgid "Electricity tax €/kWh"
+msgstr "Stroombelasting €/kWh"
+
+msgid "Gas fee €/m³"
+msgstr "Gasopslag €/m³"
+
+msgid "Gas tax €/m³"
+msgstr "Gasbelasting €/m³"
+
+msgid "Purchase VAT (%)"
+msgstr "Btw afname (%)"
+
+msgid "Feed-in VAT (%)"
+msgstr "Btw teruglevering (%)"
 
 msgid "Energy supplier price contract"
 msgstr "Energieleverancier contract"
@@ -2120,6 +2196,12 @@ msgstr[1] "dagen"
 
 msgid "stored"
 msgstr "opgeslagen"
+
+msgid "Costs are incomplete because prices or meter readings are missing."
+msgstr "Kosten zijn onvolledig doordat prijzen of meterstanden ontbreken."
+
+msgid "Dynamic gas"
+msgstr "dynamisch gas"
 
 msgid "Consumed"
 msgstr "Verbruikt"

@@ -126,6 +126,11 @@
                 </td>
             </tr>
             {% if capabilities.costs %}
+                {% if statistics.price_pending %}
+                    <tr>
+                        <td colspan="4"><span class="text-warning">{% translate "Costs are incomplete because prices or meter readings are missing." %}</span></td>
+                    </tr>
+                {% endif %}
                 {% include "dsmr_consumption/fixed_rows.html" with costs=statistics only %}
             {% endif %}
             <tr class="highlight">

@@ -27,6 +27,7 @@ from dsmr_weather.models.reading import TemperatureReading
 from dsmr_stats.models.note import Note
 from dsmr_datalogger.models.statistics import MeterStatistics
 import dsmr_backend.services.backend
+from dsmr_consumption import dynamic
 
 
 logger = logging.getLogger("dsmrreader")
@@ -364,6 +365,8 @@ def electricity_deltas(start_record: ElectricityConsumption, end_record: Electri
 
 def day_consumption(day: datetime.date) -> Dict:
     """Calculates the consumption of an entire day."""
+    if isinstance(day, datetime.datetime):
+        day = timezone.localtime(day).date() if timezone.is_aware(day) else day.date()
     consumption: dict[str, Any] = {"day": day}
     hours_in_day = dsmr_backend.services.backend.hours_in_day(day=day)
     day_start = timezone.make_aware(datetime.datetime(year=day.year, month=day.month, day=day.day))
@@ -374,6 +377,8 @@ def day_consumption(day: datetime.date) -> Dict:
     except EnergySupplierPrice.DoesNotExist:
         daily_energy_price = get_fallback_prices()
 
+    if daily_energy_price.dynamic:
+        day_start, day_end = dynamic.bounds(day, daily_energy_price.interval)
     electricity_readings, gas_readings = consumption_by_range(start=day_start, end=day_end)
 
     if not electricity_readings.exists():
@@ -444,6 +449,15 @@ def day_consumption(day: datetime.date) -> Dict:
     consumption["fixed_cost"] = round_decimal(daily_energy_price.fixed_daily_cost)
     consumption["total_cost"] += daily_energy_price.fixed_daily_cost  # Raw, not rounded
     consumption["total_cost"] = round_decimal(consumption["total_cost"])
+
+    if daily_energy_price.dynamic:
+        try:
+            priced = consumption.copy()
+            dynamic.calculate(daily_energy_price, day, priced)
+            consumption = priced
+        except dynamic.IncompleteDay as exc:
+            logger.info("Incomplete dynamic prices: %s", exc)
+            consumption["price_pending"] = True
 
     components = grid.daily(daily_energy_price, day)
     consumption.update(components)
@@ -523,8 +537,10 @@ def live_electricity_consumption() -> Dict:
         pass
 
     try:
-        prices = get_day_prices(day=timezone.now().date())
-    except EnergySupplierPrice.DoesNotExist:
+        prices = get_day_prices(day=timezone.localdate())
+        if prices.dynamic:
+            dynamic.current(prices, latest_timestamp, gas_only=False)
+    except (EnergySupplierPrice.DoesNotExist, dynamic.IncompleteDay):
         return data
 
     delivered_prices_per_tariff = {
@@ -564,8 +580,10 @@ def live_gas_consumption() -> Dict:
     data["currently_delivered"] = latest_data.currently_delivered
 
     try:
-        prices = get_day_prices(day=timezone.now().date())
-    except EnergySupplierPrice.DoesNotExist:
+        prices = get_day_prices(day=timezone.localdate())
+        if prices.dynamic:
+            dynamic.current(prices, latest_data.read_at, gas_only=True)
+    except (EnergySupplierPrice.DoesNotExist, dynamic.IncompleteDay):
         return data
 
     # Note that we use generic 'interval' here, as it may differ, depending on the smart meter's protocol version.
@@ -678,7 +696,7 @@ def summarize_energy_contracts() -> List[Dict]:
             if price_field == "fixed_daily_cost" and any(getattr(current, k) for k in grid.ANNUAL):
                 summary["total_cost"] += summary[summary_field] or 0
                 continue
-            if getattr(current, price_field) == 0:
+            if not current.dynamic and getattr(current, price_field) == 0:
                 continue
 
             # Gas may be None/null.
@@ -695,6 +713,11 @@ def summarize_energy_contracts() -> List[Dict]:
         data.append(
             {
                 "description": current.description,
+                "dynamic": current.dynamic,
+                "dynamic_gas": current.dynamic_gas,
+                "supplier": current.supplier,
+                "source": current.get_source_display(),
+                "interval": current.interval,
                 "annual": {k: getattr(current, k) for k in grid.ANNUAL},
                 "start": current.start,
                 "end": current.end,

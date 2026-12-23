@@ -88,6 +88,10 @@ def recalculate_statistics_from_meter_positions(dry_run: bool = False, batch_siz
                     output_lines.append("   [!] No prices found for {}, using zero fallback".format(current_record.day))
                 prices = dsmr_consumption.services.get_fallback_prices()
 
+            if prices.dynamic:
+                output_lines.append(f"Skipping {current_record.day}: dynamic prices require interval readings")
+                skipped += 1
+                continue
             fixed_cost = grid.fixed(prices, current_record.day)
             electricity1_cost = dsmr_consumption.services.round_decimal(
                 (new_e1 * prices.electricity_delivered_1_price) - (new_e1_ret * prices.electricity_returned_1_price)
@@ -491,7 +495,16 @@ def recalculate_prices(batch_size: int = 365) -> None:
             output_lines.append("   [!] No prices found for this day, using zero fallback")
             prices = dsmr_consumption.services.get_fallback_prices()
 
-        _apply_fixed_contract(current_day, prices)
+        if prices.dynamic:
+            try:
+                apply_dynamic_contract(current_day)
+            except LookupError as exc:
+                output_lines.append(f"Skipped {current_day.day}: {exc}")
+                continue
+        else:
+            _apply_fixed_contract(current_day, prices)
+
+        current_day.price_pending = False
         to_save.append(current_day)
         processed += 1
         _print_progress(processed, total)
@@ -510,7 +523,15 @@ def recalculate_prices(batch_size: int = 365) -> None:
 def _bulk_update_day_price_fields(records: List[DayStatistics]) -> None:
     DayStatistics.objects.bulk_update(
         records,
-        ["electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost", *grid.FIELDS],
+        [
+            "electricity1_cost",
+            "electricity2_cost",
+            "fixed_cost",
+            "gas_cost",
+            "total_cost",
+            "price_pending",
+            *grid.FIELDS,
+        ],
     )
 
 
@@ -633,3 +654,16 @@ def _apply_fixed_contract(current_day: DayStatistics, prices: EnergySupplierPric
         total_cost += current_day.gas_cost
 
     current_day.total_cost = dsmr_consumption.services.round_decimal(total_cost)
+
+
+def apply_dynamic_contract(record: DayStatistics) -> None:
+    """Replace only the cost fields when interval data matches the archived volumes."""
+    totals = dsmr_consumption.services.day_consumption(record.day)
+    if totals.get("price_pending"):
+        raise LookupError("Missing prices or readings")
+    for field in ("electricity1", "electricity2", "electricity1_returned", "electricity2_returned", "gas"):
+        if (getattr(record, field) or 0) != (totals.get(field) or 0):
+            raise LookupError(f"Archived {field} differs from interval readings")
+    for field in ("electricity1_cost", "electricity2_cost", "fixed_cost", "gas_cost", "total_cost", *grid.FIELDS):
+        setattr(record, field, totals.get(field, 0))
+    record.price_pending = False
